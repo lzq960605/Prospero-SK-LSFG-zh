@@ -11,7 +11,7 @@
  * switches), XML patches (every entry boot3 found, switched with /data/lpz/switches/xml-<id>). The frame-rate target
  * and the game patches apply at the next game launch, after a cold reboot in this one-session build; the FPS lock
  * applies at once (it holds the game at this session's target, see mh_pace in blob.c).
- * The panel and the status bar (the "Status bar" setting, fps_counter in gk-menu.txt) are drawn by gk/menu_gk.comp and gk/overlay_gk.comp
+ * The panel and the status bar (the ZH_STATUS_BAR setting, fps_counter in gk-menu.txt) are drawn by gk/menu_gk.comp and gk/overlay_gk.comp
  * (gk/gk_theme.h); gk_bar_update writes the bar's text. Included by main.c after menu_logic.h (reuses its g_set, g_ui, ui_line,
  * ui_item, ui_action, apply_live, ui_push and g_menu_open). */
 #pragma once
@@ -21,6 +21,7 @@
 #include <ctype.h>
 #include <strings.h>
 #include "../shared/gk_patches_cfg.h"
+#include "zh.h"   /* menu text: ZH_CN = Simplified Chinese, otherwise English */
 int sceKernelGetCpuTemperature(int *);
 int sceKernelGetSocSensorTemperature(int, int *);
 
@@ -34,8 +35,8 @@ int sceKernelGetSocSensorTemperature(int, int *);
 
 /* ---- persistent menu settings ---- */
 static int g_gk_lock;                       /* FPS lock (gk-menu.txt fps_lock) */
-static const char *const GK_SHARP_NAME[4] = {"Off", "Low", "Medium", "High"};
-static const char *const GK_COLOUR_NAME[4] = {"Off", "Subtle", "Vivid", "Cinema"};
+static const char *const GK_SHARP_NAME[4] = {ZH_OFF, ZH_LOW, ZH_MEDIUM, ZH_HIGH};
+static const char *const GK_COLOUR_NAME[4] = {ZH_OFF, ZH_SUBTLE, ZH_VIVID, ZH_CINEMA};
 static void gk_settings_load(FILE *log) {
   g_set.fg = 1; g_set.fps = 0; g_set.c_menu = GK_C_MENU; g_set.c_fg = GK_C_FG; g_gk_lock = 0; g_cf_on = 1; g_sharp = 0; g_colour = 0; g_hud_on = 1; g_cuts_on = 1;
   FILE *c = fopen(GK_MENU_CFG, "r");
@@ -213,7 +214,7 @@ static void gk_item(int row, int sel, const char *label, const char *value, int 
   ui_line(row, sel ? 2 : 0, l);
   g_ui[GK_UI_VCOL + row] = (uint8_t)col; g_ui[GK_UI_VCLR + row] = (uint8_t)(colour | (vv < 15 ? vv : 15) << 4);
 }
-static void gk_onoff_item(int row, int sel, const char *label, int v) { gk_item(row, sel, label, v ? "On" : "Off", v ? GV_SWON : GV_SWOFF); }
+static void gk_onoff_item(int row, int sel, const char *label, int v) { gk_item(row, sel, label, v ? ZH_ON : ZH_OFF, v ? GV_SWON : GV_SWOFF); }
 static const char *gk_rate_name(int fps) { return fps == 30 ? "30 / 60" : fps == 50 ? "50 / 100" : "40 / 80"; }
 
 static void gk_trunc(char *d, size_t cap, const char *s, int maxc) {
@@ -376,7 +377,7 @@ static void gk_sharp_push(pid_t pid) {
 /* the header (gk/menu_gk.comp): row 0 the name (style 5), row 1 the page (style 8), row 2 the state (style 7) */
 static void gk_header(const char *page) {
   char v[96];
-  ui_line(0, 5, "    PROSPERO-SK-LSFG");            /* after the app's mark */
+  ui_line(0, 5, "    PROSPERO-SK-LSFG" ZH_AUTHOR_SUFFIX);            /* after the app's mark */
   while (*page == ' ') page++;
   snprintf(v, sizeof v, "          %s", page); ui_line(1, 8, v);
   const int sfps = gk_session_fps();
@@ -391,22 +392,22 @@ static void gk_ui_build(void) {
   g_ui[GK_UI_SHARP] = (uint8_t)g_sharp; g_ui[GK_UI_COLOUR] = (uint8_t)g_colour; g_ui[GK_UI_HUDMASK] = (uint8_t)gk_hud_live();
   char v[96], d[96];
   if (g_page == GP_MAIN) {
-    gk_header("  GTA VI  ·  2X LSFG  ·  " LPZ_VERSION);
+    gk_header("  GTA VI  ·  2X LSFG  ·  " LPZ_VERSION ZH_AUTHOR_SUFFIX);
     const int sfps = gk_session_fps();
-    gk_onoff_item(3, g_sel == GM_FG, "Frame generation", g_set.fg);
-    gk_item(4, g_sel == GM_RATE, "Frame rate (real / shown)", gk_rate_name(g_pcfg.target_fps), GV_NUM);
-    if (gk_lock_allowed(sfps)) gk_onoff_item(5, g_sel == GM_LOCK, "FPS lock", g_gk_lock);
-    else gk_item(5, g_sel == GM_LOCK, "FPS lock", "40+", GV_INFO);
-    gk_onoff_item(6, g_sel == GM_FPS, "Status bar", g_set.fps);
+    gk_onoff_item(3, g_sel == GM_FG, ZH_FRAME_GENERATION, g_set.fg);
+    gk_item(4, g_sel == GM_RATE, ZH_FRAME_RATE_REAL_SHOWN, gk_rate_name(g_pcfg.target_fps), GV_NUM);
+    if (gk_lock_allowed(sfps)) gk_onoff_item(5, g_sel == GM_LOCK, ZH_FPS_LOCK, g_gk_lock);
+    else gk_item(5, g_sel == GM_LOCK, ZH_FPS_LOCK, "40+", GV_INFO);
+    gk_onoff_item(6, g_sel == GM_FPS, ZH_STATUS_BAR, g_set.fps);
 #ifdef GK_CHARFIX
-    if (g_cf_avail) gk_onoff_item(7, g_sel == GM_CF, "Character fix", g_cf_on);
-    else gk_item(7, g_sel == GM_CF, "Character fix", "N/A", GV_INFO);
+    if (g_cf_avail) gk_onoff_item(7, g_sel == GM_CF, ZH_CHARACTER_FIX, g_cf_on);
+    else gk_item(7, g_sel == GM_CF, ZH_CHARACTER_FIX, ZH_N_A, GV_INFO);
 #else
-    gk_item(7, g_sel == GM_CF, "Character fix", "N/A", GV_INFO);
+    gk_item(7, g_sel == GM_CF, ZH_CHARACTER_FIX, ZH_N_A, GV_INFO);
 #endif
-    ui_action(8, g_sel == GM_PICTURE, "Picture  >");
-    ui_action(9, g_sel == GM_PATCHES, "Game patches  >");
-    ui_action(10, g_sel == GM_CLOSE, "Save and close");
+    ui_action(8, g_sel == GM_PICTURE, ZH_PICTURE);
+    ui_action(9, g_sel == GM_PATCHES, ZH_GAME_PATCHES);
+    ui_action(10, g_sel == GM_CLOSE, ZH_SAVE_AND_CLOSE);
     gk_icon(3, GIC_FRAMES); gk_icon(4, GIC_GAUGE); gk_icon(5, GIC_LOCK); gk_icon(6, GIC_BARS); gk_icon(7, GIC_PERSON);
     gk_icon(8, GIC_PICTURE); gk_icon(9, GIC_GEAR); gk_icon(10, GIC_POWER);
     int non = 0; for (int i = 0; i < g_nxml; i++) non += g_xml[i].on;
@@ -429,19 +430,19 @@ static void gk_ui_build(void) {
     }
     gk_desc(12, d);
   } else if (g_page == GP_PICTURE) {
-    gk_header("  PICTURE  ·  APPLIES AT ONCE");
+    gk_header("  " ZH_PICTURE_APPLIES_AT_ONCE);
     if (g_sh_avail) {
-      gk_item(3, g_sel == GI_SHARP, "Sharpness", GK_SHARP_NAME[g_sharp], g_sharp ? GV_NUM : GV_OFF);
-      gk_item(4, g_sel == GI_COLOUR, "Colour", GK_COLOUR_NAME[g_colour], g_colour ? GV_NUM : GV_OFF);
+      gk_item(3, g_sel == GI_SHARP, ZH_SHARPNESS, GK_SHARP_NAME[g_sharp], g_sharp ? GV_NUM : GV_OFF);
+      gk_item(4, g_sel == GI_COLOUR, ZH_COLOUR, GK_COLOUR_NAME[g_colour], g_colour ? GV_NUM : GV_OFF);
     } else {
-      gk_item(3, g_sel == GI_SHARP, "Sharpness", "N/A", GV_INFO);
-      gk_item(4, g_sel == GI_COLOUR, "Colour", "N/A", GV_INFO);
+      gk_item(3, g_sel == GI_SHARP, ZH_SHARPNESS, ZH_N_A, GV_INFO);
+      gk_item(4, g_sel == GI_COLOUR, ZH_COLOUR, ZH_N_A, GV_INFO);
     }
-    if (g_po_avail & 1) gk_onoff_item(5, g_sel == GI_HUD, "HUD from the real frame", g_hud_on);
-    else gk_item(5, g_sel == GI_HUD, "HUD from the real frame", "N/A", GV_INFO);
-    if (g_po_avail & 2) gk_onoff_item(6, g_sel == GI_CUTS, "Camera cuts", g_cuts_on);
-    else gk_item(6, g_sel == GI_CUTS, "Camera cuts", "N/A", GV_INFO);
-    ui_action(8, g_sel == GI_BACK, "Back");
+    if (g_po_avail & 1) gk_onoff_item(5, g_sel == GI_HUD, ZH_HUD_FROM_THE_REAL_FRAME, g_hud_on);
+    else gk_item(5, g_sel == GI_HUD, ZH_HUD_FROM_THE_REAL_FRAME, ZH_N_A, GV_INFO);
+    if (g_po_avail & 2) gk_onoff_item(6, g_sel == GI_CUTS, ZH_CAMERA_CUTS, g_cuts_on);
+    else gk_item(6, g_sel == GI_CUTS, ZH_CAMERA_CUTS, ZH_N_A, GV_INFO);
+    ui_action(8, g_sel == GI_BACK, ZH_BACK);
     gk_icon(3, GIC_DIAMOND); gk_icon(4, GIC_PALETTE); gk_icon(5, GIC_LAYERS); gk_icon(6, GIC_CUT); gk_icon(8, GIC_BACK);
     switch (g_sel) {
       case GI_SHARP: snprintf(d, sizeof d, "     AMD RCAS on real and generated frames."); break;
@@ -453,14 +454,14 @@ static void gk_ui_build(void) {
     }
     gk_desc(11, d);
   } else if (g_page == GP_PATCHES) {
-    gk_header("  GAME PATCHES  ·  NEXT LAUNCH");
-    gk_onoff_item(3, g_sel == GQ_MB, "Motion blur off", g_pcfg.motion_blur_off);
-    gk_onoff_item(4, g_sel == GQ_WEATHER, "Weather variation fix", g_pcfg.weather_fix);
-    gk_onoff_item(5, g_sel == GQ_PERF, "Performance graphics", g_pcfg.perf_graphics);
-    gk_item(6, g_sel == GQ_XMLON, "XML patches", g_pcfg.xml ? "Apply" : "Ignore", g_pcfg.xml ? GV_ON : GV_OFF);
-    snprintf(v, sizeof v, "Your XML patches (%d)  >", g_nxml);
+    gk_header("  " ZH_GAME_PATCHES_NEXT_LAUNCH);
+    gk_onoff_item(3, g_sel == GQ_MB, ZH_MOTION_BLUR_OFF, g_pcfg.motion_blur_off);
+    gk_onoff_item(4, g_sel == GQ_WEATHER, ZH_WEATHER_VARIATION_FIX, g_pcfg.weather_fix);
+    gk_onoff_item(5, g_sel == GQ_PERF, ZH_PERFORMANCE_GRAPHICS, g_pcfg.perf_graphics);
+    gk_item(6, g_sel == GQ_XMLON, ZH_XML_PATCHES, g_pcfg.xml ? ZH_APPLY : ZH_IGNORE, g_pcfg.xml ? GV_ON : GV_OFF);
+    snprintf(v, sizeof v, ZH_YOUR_XML_PATCHES_D, g_nxml);
     ui_action(8, g_sel == GQ_XML, v);
-    ui_action(10, g_sel == GQ_BACK, "Back");
+    ui_action(10, g_sel == GQ_BACK, ZH_BACK);
     gk_icon(3, GIC_FRAMES); gk_icon(4, GIC_CLOUD); gk_icon(5, GIC_GAUGE); gk_icon(6, GIC_DOC); gk_icon(8, GIC_DOC); gk_icon(10, GIC_BACK);
     static const char *const HELP[GQ_N] = {
       "     Motion blur smears generated frames.",
@@ -472,7 +473,7 @@ static void gk_ui_build(void) {
     };
     gk_desc(11, HELP[g_sel]);
   } else {
-    snprintf(v, sizeof v, "  XML PATCHES (%d)  ·  %s", g_nxml, g_pcfg.xml ? "NEXT LAUNCH" : "SET TO IGNORE");
+    snprintf(v, sizeof v, "  " ZH_XML_PATCHES_D_S, g_nxml, g_pcfg.xml ? ZH_NEXT_LAUNCH : ZH_SET_TO_IGNORE);
     gk_header(v);
     if (!g_nxml) {
       ui_line(3, 0, "   No XML patches found at this launch.");
@@ -482,7 +483,7 @@ static void gk_ui_build(void) {
     for (int r = 0; r < GK_XML_ROWS && g_xml_top + r < g_nxml; r++) {
       const struct gk_xml *x = &g_xml[g_xml_top + r];
       const int na = !strcmp(x->state, "na"), clash = x->on && !na && gk_xml_clash(g_xml_top + r) >= 0;
-      const char *val = na ? "N/A" : clash ? "On !" : x->on ? "On" : "Off";
+      const char *val = na ? ZH_N_A : clash ? ZH_ON : x->on ? ZH_ON : ZH_OFF;
       gk_trunc(d, sizeof d, x->name, MH_UI_COLS - 3 - 11);
       gk_item(3 + r, g_sel == g_xml_top + r, d, val, clash ? GV_NUM : x->on && !na ? GV_ON : GV_OFF);
       gk_icon(3 + r, GIC_DOC);
@@ -514,7 +515,7 @@ static void gk_ui_build(void) {
   ui_line(13, 3, v);
   ui_line(14, 3, g_page ? "    \xc2\x84  Select     \xc2\x80  Change     \xc2\x81  Back"
                         : "    \xc2\x84  Select     \xc2\x80  Change     \xc2\x81  Close");
-  ui_line(15, 4, g_msg[0] ? g_msg : "");
+  ui_line(15, 4, g_msg[0] ? g_msg : ZH_CREDIT);
 }
 
 static int gk_pcfg_changed(void) { return memcmp(&g_pcfg, &g_pcfg_boot, sizeof g_pcfg) != 0 || g_xml_dirty; }

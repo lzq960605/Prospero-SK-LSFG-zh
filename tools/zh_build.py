@@ -1,0 +1,148 @@
+# -*- coding: utf-8 -*-
+"""
+zh_build.py — 生成中文字模和中英文双版本字符串头文件（余温汉化）
+
+原理（已从源码确认）：
+  着色器字形寻址：ch 32..127 -> 槽 0..95（ASCII）；ch >= 160 -> 槽 96..191（原拉丁扩展）
+  每槽 16x32 像素灰度，共 192*512 = 98304 字节。
+  汉字画在 16x16 方框内、在 16x32 格子里垂直居中（屏幕上渲染成 32x32）。
+
+产物：
+  source/menu/font_zh.bin   中文字模（ASCII 部分同原版，槽 96..191 换成汉字）
+  source/mihawk/zh.h        ZH_* 宏：定义 ZH_CN 时是中文，否则是原英文
+"""
+import os, sys, json
+from PIL import Image, ImageDraw, ImageFont
+
+GW, GH = 16, 32
+SLOTS = 96
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FONT_ASCII = r"C:\Windows\Fonts\consola.ttf"
+FONT_CJK   = r"C:\Windows\Fonts\msyh.ttc"
+
+# 英文原文 -> 简体中文。英文原文同时用作不开 ZH_CN 时的回退。
+T = {
+    "Frame generation":           "帧生成",
+    "Frame rate (real / shown)":  "帧率 真实/显示",
+    "FPS lock":                   "帧率锁定",
+    "Status bar":                 "状态栏",
+    "Character fix":              "角色修复",
+    "Picture  >":                 "图像 >",
+    "Game patches  >":            "游戏补丁 >",
+    "Save and close":             "保存并关闭",
+    "Sharpness":                  "锐化",
+    "Colour":                     "色彩",
+    "HUD from the real frame":    "HUD用真实帧",
+    "Camera cuts":                "镜头切换",
+    "Back":                       "返回",
+    "Motion blur off":            "关闭动态模糊",
+    "Weather variation fix":      "天气变化修复",
+    "Performance graphics":       "性能画质",
+    "XML patches":                "XML补丁",
+    "Your XML patches (%d)  >":   "你的XML补丁(%d) >",
+    "On":                         "开",
+    "Off":                        "关",
+    "Apply":                      "应用",
+    "Ignore":                     "忽略",
+    "N/A":                        "不可用",
+    "On !":                       "开!",
+    "Low":                        "低",
+    "Medium":                     "中",
+    "High":                       "高",
+    "Subtle":                     "淡",
+    "Vivid":                      "鲜艳",
+    "Cinema":                     "电影",
+    "PICTURE  ·  APPLIES AT ONCE":  "图像 · 立即生效",
+    "GAME PATCHES  ·  NEXT LAUNCH": "游戏补丁 · 下次启动",
+    "XML PATCHES (%d)  ·  %s":      "XML补丁(%d) · %s",
+    "NEXT LAUNCH":                  "下次启动",
+    "SET TO IGNORE":                "已设为忽略",
+}
+
+EXTRA = {
+    "ZH_AUTHOR_SUFFIX": ("  ·  余温汉化", ""),
+    "ZH_CREDIT":        ("汉化 余温 · github.com/lzq960605", ""),
+    "ZH_NOTIFY_READY":  ("%s %s 余温汉化: 等待 GTA VI (按住 L1+R1+触控板 开菜单)",
+                         "%s %s: waiting for GTA VI (menu: hold L1+R1+Touchpad)"),
+}
+
+# ---- 唯一汉字 -> 槽位
+chars, seen = [], set()
+for zh in list(T.values()) + [v[0] for v in EXTRA.values()]:
+    for ch in zh:
+        if ord(ch) > 127 and ch not in seen:
+            seen.add(ch); chars.append(ch)
+if len(chars) > SLOTS:
+    sys.exit(f"需要 {len(chars)} 个汉字，超过 {SLOTS} 个槽位")
+print(f"汉字 {len(chars)} 个（上限 {SLOTS}）")
+
+CMAP = {ch: 0xA0 + i for i, ch in enumerate(chars)}
+
+def cstr(zh):
+    out = []
+    for ch in zh:
+        if ord(ch) < 128:
+            out.append('"%s"' % ch.replace('\\', '\\\\').replace('"', '\\"'))
+        else:
+            out.append('"\\x%02X"' % CMAP[ch])
+    return " ".join(out)
+
+def macro_name(en):
+    if en.startswith("__"):
+        return "ZH_" + en.strip("_")
+    n = "ZH_" + "".join(c if c.isalnum() else "_" for c in en).upper()
+    while "__" in n:
+        n = n.replace("__", "_")
+    return n.strip("_")
+
+# ---- 字模
+def build_font():
+    atlas = bytearray(192 * GW * GH)
+
+    font = ImageFont.truetype(FONT_ASCII, 21)
+    img = Image.new("L", (GW, GH), 0)
+    d = ImageDraw.Draw(img)
+    for i, code in enumerate(range(32, 128)):
+        d.rectangle([0, 0, GW - 1, GH - 1], fill=0)
+        sx, sy, ex, ey = d.textbbox((0, 0), chr(code), font=font)
+        d.text(((GW - (ex - sx)) // 2 - sx, 4 - sy), chr(code), font=font, fill=255)
+        base = i * GW * GH
+        atlas[base:base + GW * GH] = img.tobytes()
+
+    cjk = ImageFont.truetype(FONT_CJK, 16)
+    for i, ch in enumerate(chars):
+        d.rectangle([0, 0, GW - 1, GH - 1], fill=0)
+        sx, sy, ex, ey = d.textbbox((0, 0), ch, font=cjk)
+        d.text(((GW - (ex - sx)) // 2 - sx, (GH - (ey - sy)) // 2 - sy), ch, font=cjk, fill=255)
+        base = (96 + i) * GW * GH
+        atlas[base:base + GW * GH] = img.tobytes()
+    return bytes(atlas)
+
+font_path = os.path.join(REPO, "source", "menu", "font_zh.bin")
+open(font_path, "wb").write(build_font())
+print(f"font_zh.bin {os.path.getsize(font_path)} 字节")
+
+# ---- zh.h
+L = ["/* 简体中文（余温汉化 · github.com/lzq960605）",
+     " * Build with -DZH_CN to get the Chinese menu; without it every ZH_* macro is",
+     " * the original English text, so a normal build is unchanged.",
+     " * One CJK character is one byte (0xA0 + slot); the font lives in font_zh.bin. */",
+     "#pragma once", "", "#ifdef ZH_CN", ""]
+for en, zh in T.items():
+    L.append(f'#define {macro_name(en):<34} {cstr(zh)}')
+for name, (zh, en) in EXTRA.items():
+    L.append(f'#define {name:<34} {cstr(zh)}')
+L += ["", "#else", ""]
+for en in T:
+    L.append(f'#define {macro_name(en):<34} "{en}"')
+for name, (zh, en) in EXTRA.items():
+    L.append(f'#define {name:<34} "{en}"')
+L += ["", "#endif", ""]
+zh_h = os.path.join(REPO, "source", "mihawk", "zh.h")
+open(zh_h, "w", encoding="utf-8", newline="\n").write("\n".join(L))
+print(f"zh.h -> {zh_h}")
+
+json.dump({"macros": {en: macro_name(en) for en in T}, "chars": "".join(chars)},
+          open(os.path.join(REPO, "zh_map.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+print("zh_map.json 更新")

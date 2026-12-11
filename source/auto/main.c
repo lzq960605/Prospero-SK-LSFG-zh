@@ -28,6 +28,7 @@
 int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
 int sceNotificationSend(int userId, bool isLogged, const char *payload);
 #include "../shared/brand.h"
+#include "../mihawk/zh.h"   /* 通知文案：ZH_CN 时为中文 */
 static void notify(const char *msg) {
   char buf[1280], named[256];
   msg = brand_msg(msg, named, sizeof named);
@@ -150,7 +151,7 @@ int main(void) {
   notify("LPZ Framegen " LPZ_VERSION ": merged payload waiting for GTA VI");
   #else
 #if defined(GK_LSFG_ONLY) && defined(GK_MENU)
-  notify(GK_BRAND " " LPZ_VERSION ": waiting for GTA VI (menu: hold L1+R1+Touchpad)");
+  { char n[192]; snprintf(n, sizeof n, ZH_NOTIFY_READY, GK_BRAND, LPZ_VERSION); notify(n); }
 #elif defined(GK_LSFG_ONLY)
   notify("gk-lzp-lsfg v0.8: waiting for GTA VI");
 #else

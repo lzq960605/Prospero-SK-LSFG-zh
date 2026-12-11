@@ -74,7 +74,7 @@ fi
 
 # 3. menu font and the in-game blob (flip hook)
 cd "$ROOT/source/mihawk"
-"$PY" -I -B -c "b=open('../menu/font.bin','rb').read();open('font_bin.h','w',newline='').write('#define FONT_LEN %d\nstatic const unsigned char FONT[%d] = {%s};\n'%(len(b),len(b),','.join(str(x) for x in b)))"
+"$PY" -I -B -c "b=open('../menu/${FONT:-font.bin}','rb').read();open('font_bin.h','w',newline='').write('#define FONT_LEN %d\nstatic const unsigned char FONT[%d] = {%s};\n'%(len(b),len(b),','.join(str(x) for x in b)))"
 clang -target x86_64-unknown-none -ffreestanding -fno-pic -fno-pie -mno-red-zone -fno-stack-protector -fno-builtin \
       -mgeneral-regs-only -fno-jump-tables -O2 -Wall $EXTRA_CFLAGS -c blob.c -o "$OUT/blob.o"
 ld.lld -m elf_x86_64 -T blob.ld -o "$OUT/blob.elf" "$OUT/blob.o" 2>/dev/null   # -m: MSYS2's lld defaults to MinGW

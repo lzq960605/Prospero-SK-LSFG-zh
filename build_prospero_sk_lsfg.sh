@@ -7,6 +7,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export EXTRA_CFLAGS="-DLPZ_HEADLESS -DLPZ_TIMING_ONLY -DLPZ_PERF_EXTRAS -DLPZ_NO_GUARD -DGK_HDR_AUTO -DGK_FOCUS_PAUSE -DGK_FOCUS_KEEP_LAST -DGK_BOOT3_NO_FINAL_NOTIFY -DGK_EXIT_GUARD -DGK_ONE_SESSION -DGK_LSFG_ONLY -DGK_DRS40 -DGK_MENU -DGK_GAME_PATCHES -DGK_CHARFIX -DGK_SHARP -DGK_POST"
 export LPZ_VERSION="${LPZ_VERSION:-v0.1.0}"
+# ZH=1 builds the Simplified Chinese menu (余温汉化): -DZH_CN selects the strings in
+# source/mihawk/zh.h and FONT=font_zh.bin the font they are drawn with.
+if [ "${ZH:-0}" = 1 ]; then
+  export EXTRA_CFLAGS="$EXTRA_CFLAGS -DZH_CN"
+  export FONT=font_zh.bin
+fi
 bash "$ROOT/build.sh"
 mkdir -p "$ROOT/install/payload"
 cp "$ROOT/build/lpz_framegen.elf" "$ROOT/install/payload/prospero-sk-lsfg.elf"
