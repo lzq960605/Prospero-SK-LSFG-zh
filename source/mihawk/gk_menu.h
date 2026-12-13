@@ -197,6 +197,9 @@ enum { GIC_NONE, GIC_FRAMES, GIC_GAUGE, GIC_LOCK, GIC_BARS, GIC_PERSON, GIC_PICT
 static void gk_icon(int row, int id) { g_ui[64 + MH_UI_ROWS * MH_UI_COLS + row] = (uint8_t)((g_ui[64 + MH_UI_ROWS * MH_UI_COLS + row] & 15) | id << 4); }
 /* a description line: small text, lined up with the labels */
 static void gk_desc(int row, const char *s) {
+#ifdef ZH_CN
+  (void)s; ui_line(row, 6, ""); return;   /* 中文版不显示英文说明 */
+#endif
   char v[96]; while (*s == ' ') s++;
   snprintf(v, sizeof v, "      %s", s); ui_line(row, 6, v);
 }
@@ -204,13 +207,19 @@ static void gk_desc(int row, const char *s) {
  * the low 4 bits and its length in the high 4 (the shader draws a pill around it, and the arrows on the selected row) */
 static void gk_item(int row, int sel, const char *label, const char *value, int colour) {
   char l[2 * MH_UI_COLS + 8];
-  const int vv = (int)strlen(value);
+  char val[32];
+  snprintf(val, sizeof val, "%s", value);
+#ifdef ZH_CN
+  { int vlen = (int)strlen(val); while (vlen < 3 && vlen < (int)sizeof val - 2) { val[vlen++] = ' '; } val[vlen] = 0; }
+#endif
+  const char *vtext = val;
+  const int vv = (int)strlen(vtext);
   int col = MH_UI_COLS - 3 - vv;
   int n = snprintf(l, sizeof l, "   %s", label);
   if (n > (int)sizeof l - 1) n = (int)sizeof l - 1;
   if (n + 2 > col) col = n + 2;               /* a long label first */
   while (n < col) l[n++] = ' ';
-  snprintf(l + n, sizeof l - n, "%s", value);
+  snprintf(l + n, sizeof l - n, "%s", vtext);
   ui_line(row, sel ? 2 : 0, l);
   g_ui[GK_UI_VCOL + row] = (uint8_t)col; g_ui[GK_UI_VCLR + row] = (uint8_t)(colour | (vv < 15 ? vv : 15) << 4);
 }
@@ -336,14 +345,14 @@ static void gk_bar_update(pid_t pid, uint32_t real10, uint32_t out10, int drs_pc
   if (m.cpu_t > 0 || m.cpu_pct >= 0) {      /* temperatures: amber from 75, rose from 85 degrees */
     gk_bar_sep();
     gk_bar_put("CPU ", GB_MINT);
-    if (m.cpu_t > 0) { snprintf(v, sizeof v, "%d\xb0" "C", m.cpu_t); gk_bar_put(v, m.cpu_t >= 85 ? GB_ROSE : m.cpu_t >= 75 ? GB_AMBER : GB_WHITE); }
+    if (m.cpu_t > 0) { snprintf(v, sizeof v, "%d" GK_DEG "C", m.cpu_t); gk_bar_put(v, m.cpu_t >= 85 ? GB_ROSE : m.cpu_t >= 75 ? GB_AMBER : GB_WHITE); }
     if (m.cpu_t > 0 && m.cpu_pct >= 0) gk_bar_put(" ", GB_WHITE);
     if (m.cpu_pct >= 0) { snprintf(v, sizeof v, "%d%%", m.cpu_pct); gk_bar_put(v, GB_WHITE); }
   }
   if (m.soc_t > 0) {
     gk_bar_sep();
     gk_bar_put("GPU ", GB_VIOLET);
-    snprintf(v, sizeof v, "%d\xb0" "C", m.soc_t); gk_bar_put(v, m.soc_t >= 85 ? GB_ROSE : m.soc_t >= 75 ? GB_AMBER : GB_WHITE);
+    snprintf(v, sizeof v, "%d" GK_DEG "C", m.soc_t); gk_bar_put(v, m.soc_t >= 85 ? GB_ROSE : m.soc_t >= 75 ? GB_AMBER : GB_WHITE);
   }
   if (m.ram_mb10 > 0) {
     gk_bar_sep();
@@ -381,8 +390,8 @@ static void gk_header(const char *page) {
   while (*page == ' ') page++;
   snprintf(v, sizeof v, "          %s", page); ui_line(1, 8, v);
   const int sfps = gk_session_fps();
-  if (g_set.fg) snprintf(v, sizeof v, "    %d REAL  \xc2\xb7   %d SHOWN  \xc2\xb7   %s", sfps, 2 * sfps, g_gk_hdr ? "HDR 10-BIT" : "SDR 8-BIT");
-  else snprintf(v, sizeof v, "    %d REAL  \xc2\xb7   FRAME GEN OFF  \xc2\xb7   %s", sfps, g_gk_hdr ? "HDR 10-BIT" : "SDR 8-BIT");
+  if (g_set.fg) snprintf(v, sizeof v, ZH_HDR_FG, sfps, 2 * sfps, g_gk_hdr ? "HDR 10-BIT" : "SDR 8-BIT");
+  else snprintf(v, sizeof v, ZH_HDR_NOFG, sfps, g_gk_hdr ? "HDR 10-BIT" : "SDR 8-BIT");
   ui_line(2, 7, v);
 }
 static void gk_ui_build(void) {
@@ -392,7 +401,7 @@ static void gk_ui_build(void) {
   g_ui[GK_UI_SHARP] = (uint8_t)g_sharp; g_ui[GK_UI_COLOUR] = (uint8_t)g_colour; g_ui[GK_UI_HUDMASK] = (uint8_t)gk_hud_live();
   char v[96], d[96];
   if (g_page == GP_MAIN) {
-    gk_header("  GTA VI  ·  2X LSFG  ·  " LPZ_VERSION ZH_AUTHOR_SUFFIX);
+    gk_header("  GTA VI  |  2X LSFG  |  " LPZ_VERSION ZH_AUTHOR_SUFFIX);
     const int sfps = gk_session_fps();
     gk_onoff_item(3, g_sel == GM_FG, ZH_FRAME_GENERATION, g_set.fg);
     gk_item(4, g_sel == GM_RATE, ZH_FRAME_RATE_REAL_SHOWN, gk_rate_name(g_pcfg.target_fps), GV_NUM);
@@ -411,6 +420,26 @@ static void gk_ui_build(void) {
     gk_icon(3, GIC_FRAMES); gk_icon(4, GIC_GAUGE); gk_icon(5, GIC_LOCK); gk_icon(6, GIC_BARS); gk_icon(7, GIC_PERSON);
     gk_icon(8, GIC_PICTURE); gk_icon(9, GIC_GEAR); gk_icon(10, GIC_POWER);
     int non = 0; for (int i = 0; i < g_nxml; i++) non += g_xml[i].on;
+#ifdef ZH_CN
+    switch (g_sel) {
+      case GM_FG: snprintf(d, sizeof d, "     " ZH_DESC_FG); break;
+      case GM_RATE:
+        if (g_pcfg.target_fps != g_pcfg_boot.target_fps) snprintf(d, sizeof d, "     " ZH_DESC_RATE_NEW, gk_rate_name(sfps));
+        else snprintf(d, sizeof d, "     " ZH_DESC_RATE);
+        break;
+      case GM_LOCK:
+        if (!gk_lock_allowed(sfps)) snprintf(d, sizeof d, "     " ZH_DESC_LOCK_NO);
+        else if (g_gk_lock) snprintf(d, sizeof d, "     " ZH_DESC_LOCK_ON, sfps, 2 * sfps);
+        else snprintf(d, sizeof d, "     " ZH_DESC_LOCK_OFF, sfps);
+        break;
+      case GM_FPS: snprintf(d, sizeof d, "     " ZH_DESC_FPS); break;
+      case GM_CF: snprintf(d, sizeof d, "     " ZH_DESC_CF); break;
+      case GM_PICTURE: snprintf(d, sizeof d, "     " ZH_DESC_PIC); break;
+      case GM_PATCHES: snprintf(d, sizeof d, "     " ZH_DESC_XML, g_nxml, non); break;
+      default: snprintf(d, sizeof d, "     " ZH_DESC_CLOSE); break;
+    }
+    gk_desc(12, d);
+#else
     switch (g_sel) {
       case GM_FG: snprintf(d, sizeof d, "     One generated frame per real frame."); break;
       case GM_RATE:
@@ -429,6 +458,7 @@ static void gk_ui_build(void) {
       default: snprintf(d, sizeof d, "     Saves the settings and closes."); break;
     }
     gk_desc(12, d);
+#endif
   } else if (g_page == GP_PICTURE) {
     gk_header("  " ZH_PICTURE_APPLIES_AT_ONCE);
     if (g_sh_avail) {
@@ -511,10 +541,9 @@ static void gk_ui_build(void) {
       }
     }
   }
-  snprintf(v, sizeof v, "    Quick on/off: %s", COMBOS[g_set.c_fg].name);
+  snprintf(v, sizeof v, ZH_QUICK_ON_OFF_S, COMBOS[g_set.c_fg].name);
   ui_line(13, 3, v);
-  ui_line(14, 3, g_page ? "    \xc2\x84  Select     \xc2\x80  Change     \xc2\x81  Back"
-                        : "    \xc2\x84  Select     \xc2\x80  Change     \xc2\x81  Close");
+  ui_line(14, 3, g_page ? ZH_SEL_CHG_BACK : ZH_SEL_CHG_CLOSE);
   ui_line(15, 4, g_msg[0] ? g_msg : ZH_CREDIT);
 }
 
@@ -535,7 +564,12 @@ static void gk_menu_close(FILE *log) {
   if (log) fprintf(log, "gk menu: closed (fg=%d fps=%d lock=%d char_fix=%d sharpness=%d colour=%d hud_mask=%d scene_cuts=%d target=%d patches mb=%d weather=%d perf=%d xml=%d)\n",
                    g_set.fg, g_set.fps, g_gk_lock, g_cf_on, g_sharp, g_colour, g_hud_on, g_cuts_on, g_pcfg.target_fps, g_pcfg.motion_blur_off, g_pcfg.weather_fix,
                    g_pcfg.perf_graphics, g_pcfg.xml);
-  if (gk_pcfg_changed()) notify("gk-lzp-lsfg: frame-rate and game patch changes apply after a cold reboot");
+  if (gk_pcfg_changed())
+#ifdef ZH_CN
+    notify("帧率与游戏补丁改动将在冷启动后生效");
+#else
+    notify("gk-lzp-lsfg: frame-rate and game patch changes apply after a cold reboot");
+#endif
 }
 
 #define GK_MENU_CLOSE_US 120000   /* at least two real frames at 25 FPS without the menu before frame generation resumes */
@@ -555,7 +589,11 @@ static void gk_menu_tick(pid_t pid, uint32_t b, uint64_t now_ms, FILE *log) {
   } else if (!g_combo_fired && g_hold_fg_ms && now_ms - g_hold_fg_ms >= 400) {
     g_combo_fired = 1; g_set.fg = !g_set.fg; gk_settings_save();
     changed = live = 1;
+    #ifdef ZH_CN
+    notify(g_set.fg ? "帧生成 已开启" : "帧生成 已关闭");
+#else
     notify(g_set.fg ? "gk-lzp-lsfg: frame generation ON" : "gk-lzp-lsfg: frame generation OFF");
+#endif
     if (log) fprintf(log, "gk menu: shortcut frame gen %d\n", g_set.fg);
   } else if (g_menu_open && !(b & (BT_L1 | BT_R1))) {
     uint32_t nav = pressed;
@@ -579,11 +617,11 @@ static void gk_menu_tick(pid_t pid, uint32_t b, uint64_t now_ms, FILE *log) {
           static const int R[3] = {30, 40, 50};
           int i = g_pcfg.target_fps == 30 ? 0 : g_pcfg.target_fps == 50 ? 2 : 1;
           g_pcfg.target_fps = R[(i + (d > 0 ? 1 : 2)) % 3];
-          snprintf(g_msg, sizeof g_msg, "  Applies at the next launch (cold reboot)");
+          snprintf(g_msg, sizeof g_msg, "%s", ZH_APPLIES_COLD);
           break;
         }
         case GM_LOCK:
-          if (!gk_lock_allowed(gk_session_fps())) { snprintf(g_msg, sizeof g_msg, "  No FPS lock at 40 / 80"); break; }
+          if (!gk_lock_allowed(gk_session_fps())) { snprintf(g_msg, sizeof g_msg, "%s", ZH_NO_FPS_LOCK_AT_40_80); break; }
           g_gk_lock = !g_gk_lock; gk_pace_push(pid);
           if (log) fprintf(log, "gk menu: FPS lock %s at %d FPS\n", g_gk_lock ? "on" : "off", gk_session_fps());
           break;
@@ -657,7 +695,7 @@ static void gk_menu_tick(pid_t pid, uint32_t b, uint64_t now_ms, FILE *log) {
         } else snprintf(g_msg, sizeof g_msg, "  Could not write the switch file");
       }
       if (g_page != GP_MAIN && gk_pcfg_changed() && !g_msg[0])
-        snprintf(g_msg, sizeof g_msg, "  Applies at the next launch (cold reboot)");
+        snprintf(g_msg, sizeof g_msg, "%s", ZH_APPLIES_COLD);
       /* written at once: a cold reboot with the menu still open keeps the change too */
       if (g_menu_open) {
         gk_settings_save();

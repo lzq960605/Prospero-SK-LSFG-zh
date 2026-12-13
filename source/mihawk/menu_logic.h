@@ -166,12 +166,17 @@ static uint8_t g_ui[MH_UI_BYTES];
 static void ui_line(int row, int style, const char *utf8) {
   uint8_t *t = g_ui + 64 + row * MH_UI_COLS; int c = 0;
   memset(t, ' ', MH_UI_COLS);
-  for (const uint8_t *s = (const uint8_t *)utf8; *s && c < MH_UI_COLS; s++) {
+  #ifdef ZH_CN
+    /* 中文模式：每个汉字就是单字节（0xA0 + 槽位），原样写进文字缓冲 */
+    for (const uint8_t *s = (const uint8_t *)utf8; *s && c < MH_UI_COLS; s++) t[c++] = *s;
+  #else
+    for (const uint8_t *s = (const uint8_t *)utf8; *s && c < MH_UI_COLS; s++) {
     uint32_t ch = *s;
     if ((ch & 0xe0) == 0xc0 && s[1]) { ch = ((ch & 0x1f) << 6) | (s[1] & 0x3f); s++; }
     else if (ch >= 0x80) continue;
     t[c++] = ch < 256 ? (uint8_t)ch : '?';
   }
+  #endif
   g_ui[64 + MH_UI_ROWS * MH_UI_COLS + row] = (uint8_t)style;
 }
 /* item: rotulo a esquerda, valor a direita; o selecionado ganha setas < valor > */

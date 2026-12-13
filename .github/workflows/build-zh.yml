@@ -1,0 +1,45 @@
+name: Rebuild menu shaders (ZH)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'source/mihawk/gk/**'
+      - 'source/mihawk/gk_kernels.h'
+      - '.github/workflows/build-zh.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shaders:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install glslang + Mesa RADV (no GPU)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends glslang-tools mesa-vulkan-drivers mesa-drm-shim python3
+          which glslangValidator
+          ls /usr/lib/x86_64-linux-gnu/libamdgpu_noop_drm_shim.so || true
+
+      - name: Compile the menu and overlay shaders
+        run: |
+          bash source/mihawk/gk/compile.sh
+          python3 tools/mk_gk_kernels.py
+          git status --short
+
+      - name: Commit the regenerated kernels header
+        if: hashFiles('source/mihawk/gk/gk_kernels.h') != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A source/mihawk/gk source/mihawk/gk_kernels.h
+          if git diff --cached --quiet; then
+            echo "no change"
+          else
+            git commit -m "shaders: 中文版字库槽位重编 [skip ci]"
+            git push origin HEAD:main
+          fi

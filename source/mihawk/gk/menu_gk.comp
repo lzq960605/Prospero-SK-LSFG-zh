@@ -74,6 +74,7 @@ float glyph(uint ch, int gx, int gy) {                    // font coverage, 0..1
 	int gi = -1;
 	if (ch >= 32u && ch < 128u) gi = int(ch) - 32;
 	else if (ch >= 160u) gi = int(ch) - 160 + 96;
+	else if (ch >= 133u && ch <= 159u) gi = int(ch) - 133 + 192;   // 第二批汉字槽位
 	if (gi < 0 || gx < 0 || gy < 0 || gx >= GW || gy >= GH) return 0.0;
 	return float(byteAt(FONT + gi * GW * GH + gy * GW + gx)) / 255.0;
 }
