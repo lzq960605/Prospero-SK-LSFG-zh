@@ -4,17 +4,17 @@
   "payloads": [
     {
       "id": "prospero-sk-lsfg",
-      "name": "Prospero-SK-LSFG",
-      "filename": "prospero-sk-lsfg.elf",
-      "url": "https://github.com/sherkovpt/Prospero-SK-LSFG/releases/download/v0.1.11/prospero-sk-lsfg.elf",
-      "description": "GTA VI PPSA38500 01.002.001: 2x LSFG frame generation for base PS5 with an in-game menu (L1+R1+Touchpad), status bar and PS Patch System XML patches. Fixes the player and the HUD in generated frames; sharpness and colour. Requires your private lossless.pack.",
-      "version": "v0.1.11",
-      "last_update": "2026-12-10",
+      "name": "Prospero-SK-LSFG-zh",
+      "filename": "prospero-sk-lsfg-zh.elf",
+      "url": "https://github.com/lzq960605/Prospero-SK-LSFG-zh/releases/download/v0.1.11-zh/prospero-sk-lsfg-zh.elf",
+      "description": "简体中文版（余温汉化）— GTA VI PPSA38500 01.002.001: 2x LSFG frame generation for base PS5 with an in-game menu (L1+R1+Touchpad), status bar and PS Patch System XML patches. Fixes the player and the HUD in generated frames; sharpness and colour. Requires your private lossless.pack.",
+      "version": "v0.1.11-zh",
+      "last_update": "2026-12-17",
       "category": "Graphics",
-      "checksum": "9508478b95bcc23ed41b05563f504133c0b3c76d62840350ea31278d945d1ca7",
+      "checksum": "566acabbe4e6aa4ba2f3c89a0bce8d57b739119b9690aef823591d3b2ae07547",
       "author": "sherkovpt",
-      "details_url": "https://raw.githubusercontent.com/sherkovpt/Prospero-SK-LSFG/main/README.md",
-      "source": "https://github.com/sherkovpt/Prospero-SK-LSFG",
+      "details_url": "https://raw.githubusercontent.com/lzq960605/Prospero-SK-LSFG-zh/main/README.md",
+      "source": "https://github.com/lzq960605/Prospero-SK-LSFG-zh",
       "icon_key": "prospero-sk-lsfg"
     }
   ]

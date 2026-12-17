@@ -15,7 +15,7 @@ import os, sys, json, re
 from PIL import Image, ImageDraw, ImageFont
 
 GW, GH = 16, 32
-SLOTS = 123
+SLOTS = 96
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT_ASCII = r"C:\Windows\Fonts\consola.ttf"
@@ -64,27 +64,27 @@ T = {
 
 # 主菜单说明行（gk_menu.h 的 d 串），中文模板
 DESC = {
-    "ZH_DESC_FG":     ("每真实帧生成一帧",
+    "ZH_DESC_FG":     ("真实帧生成",
                        "One generated frame per real frame."),
-    "ZH_DESC_RATE_NEW": ("下次启动生效 · 本次 %s 帧",
+    "ZH_DESC_RATE_NEW": ("下次启动生效 · %s 帧",
                        "Next launch. This session: %s FPS."),
-    "ZH_DESC_RATE":   ("游戏目标 · 下次启动生效",
+    "ZH_DESC_RATE":   ("游戏 · 下次启动生效",
                        "Game target. Applies at the next launch."),
-    "ZH_DESC_LOCK_NO": ("40 以上不锁帧",
+    "ZH_DESC_LOCK_NO": ("不锁帧",
                        "No lock at 40: the game runs at 40+."),
     "ZH_DESC_LOCK_ON": ("锁 %d 帧 · 显示 %d 帧",
                        "Holds the game at %d FPS (%d shown)."),
-    "ZH_DESC_LOCK_OFF": ("关 · 游戏可超 %d 帧",
+    "ZH_DESC_LOCK_OFF": ("关 · 游戏不锁帧",
                        "Off: the game may run past %d FPS."),
-    "ZH_DESC_FPS":    ("顶部显示 FPS CPU GPU RAM",
+    "ZH_DESC_FPS":    ("显示 FPS CPU GPU RAM",
                        "FPS, CPU, GPU and RAM at the top."),
     "ZH_DESC_CF":     ("角色用真实帧 · 无镜头切换",
                        "Player from the real frame (no cuts)."),
     "ZH_DESC_PIC":    ("锐化 色彩 HUD 镜头切换",
                        "Sharpness, colour, HUD and camera cuts."),
-    "ZH_DESC_XML":    ("找到 %d 个XML · 已开 %d 个",
+    "ZH_DESC_XML":    ("XML(%d) · 开 %d",
                        "%d XML entr%s found, %d switched on"),
-    "ZH_DESC_CLOSE":  ("保存设置并关闭",
+    "ZH_DESC_CLOSE":  ("保存并关闭",
                        "Saves the settings and closes."),
 }
 
@@ -125,7 +125,7 @@ if len(chars) > SLOTS:
     sys.exit(f"需要 {len(chars)} 个汉字，超过 {SLOTS} 个槽位")
 print(f"汉字 {len(chars)} 个（上限 {SLOTS}）")
 
-CMAP = {ch: (0xA0 + i if i < 96 else 0x85 + (i - 96)) for i, ch in enumerate(chars)}
+CMAP = {ch: 0xA0 + i for i, ch in enumerate(chars)}
 
 def cstr(zh):
     out = []
@@ -146,7 +146,7 @@ def macro_name(en):
 
 # ---- 字模
 def build_font():
-    atlas = bytearray((96 + SLOTS) * GW * GH)
+    atlas = bytearray(192 * GW * GH)
 
     font = ImageFont.truetype(FONT_ASCII, 21)
     img = Image.new("L", (GW, GH), 0)

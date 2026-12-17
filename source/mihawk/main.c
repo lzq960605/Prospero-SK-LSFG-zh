@@ -59,12 +59,27 @@ static int focus_watch_init(struct focus_watch *w, FILE *f) {
   w->appid = (uint32_t)id;
   w->cap = n;
   w->buf = malloc(n);
+  if (!w->buf) return 0;
   uint32_t focus = 0;
-  int rc = w->buf ? focus_watch_read(w, &focus) : -1;
+  int rc = -1;
+  /* 迟加载（payload 在游戏启动之后才加载）：kern.msgbuf 是环形缓冲，focus 行可能
+   * 已经被刷掉了。先等最多 30 秒再找一次；仍旧读不到，就把当前运行的游戏当作前台，
+   * 让帧生成能挂上——之后 focus_watch_tick 照样会按真实焦点暂停/恢复。 */
+  for (int i = 0; i < 60; i++) {
+    rc = focus_watch_read(w, &focus);
+    if (rc == 1 && focus == w->appid) break;
+    usleep(500000);
+  }
   fprintf(f, "focus preflight: game appid=%#x focus=%#x msgbuf=%zu read=%d\n",
           w->appid, focus, n, rc);
-  if (rc != 1 || focus != w->appid) { free(w->buf); w->buf = NULL; return 0; }
-  w->last_focus = focus;
+  if (rc == 1 && focus == w->appid) {
+    w->last_focus = focus;
+    return 1;
+  }
+  fprintf(f, "focus preflight late-load: game %#x assumed focused (read=%d focus=%#x)\n",
+          w->appid, rc, focus);
+  w->last_focus = w->appid;
+  w->paused = 0;
   return 1;
 }
 static void focus_watch_tick(struct focus_watch *w, pid_t pid, FILE *f) {

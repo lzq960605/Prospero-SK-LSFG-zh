@@ -1,0 +1,52 @@
+name: Release (zh)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/release-zh.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create / update v0.1.11-zh release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp install/payload/prospero-sk-lsfg-zh.elf prospero-sk-lsfg-zh.elf
+          TAG="v0.1.11-zh"
+          cat > notes.md <<'EOF'
+          Prospero-SK-LSFG v0.1.11 简体中文汉化版（余温汉化）
+
+          基于上游 sherkovpt/Prospero-SK-LSFG v0.1.11。
+
+          汉化 / 修改内容
+          - 游戏内菜单、状态栏、设置项与说明全部简体中文
+          - 中文 96 槽字库（Microsoft YaHei，GBK 编码文本）
+          - 迟加载修复：payload 在游戏启动后才加载时，focus preflight 最多等 30 秒；
+            仍读不到前台就把当前游戏当作前台接管，帧生成可正常挂上
+          - GPU 菜单着色器字库槽位适配
+
+          用法
+          1. 用 Payload Manager / elfldr 加载 prospero-sk-lsfg-zh.elf
+          2. 启动 GTA VI（PPSA38500 01.002.001）
+          3. 游戏内 L1+R1+触摸板 打开菜单（中文）
+
+          文件
+          - prospero-sk-lsfg-zh.elf   4,372,936 字节
+          - sha256 566acabbe4e6aa4ba2f3c89a0bce8d57b739119b9690aef823591d3b2ae07547
+
+          源码：本仓库 main 分支
+          汉化：余温（github.com/lzq960605）
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" prospero-sk-lsfg-zh.elf --clobber
+          else
+            gh release create "$TAG" prospero-sk-lsfg-zh.elf --title "Prospero-SK-LSFG v0.1.11 简体中文汉化版" --notes-file notes.md --latest
+          fi

@@ -1,3 +1,14 @@
+> ## 简体中文汉化版（余温汉化）
+> 本仓库是 [sherkovpt/Prospero-SK-LSFG](https://github.com/sherkovpt/Prospero-SK-LSFG) 的简体中文分支（基于 v0.1.11）。
+>
+> * 游戏内菜单 / 状态栏 / 设置项与说明全部汉化（96 槽中文字库，Microsoft YaHei）
+> * 迟加载修复：payload 在游戏启动后加载时，focus preflight 最多等 30 秒；仍读不到前台就把当前游戏当作前台接管
+> * 下载：Releases 里的 `prospero-sk-lsfg-zh.elf`（标签 `v0.1.11-zh`）
+>
+> **汉化**：余温 · [github.com/lzq960605](https://github.com/lzq960605)
+>
+> ---
+
 <p align="center">
   <img src="assets/banner.png" alt="Prospero-SK-LSFG: 2x LSFG frame generation for GTA VI on PS5" width="100%">
 </p>
